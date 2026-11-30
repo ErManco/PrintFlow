@@ -1,122 +1,138 @@
-import { createContext, useState, useContext } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+} from "react";
+import { supabase } from "../lib/supabase";
 
 const AuthContext = createContext();
 
-const API_URL = "http://localhost:3000/api/auth";
-
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    const storedUser = localStorage.getItem("printflow_user");
+  const [user, setUser] = useState(null);
+  const [cargando, setCargando] = useState(true);
 
-    return storedUser ? JSON.parse(storedUser) : null;
-  });
+  // Carga el perfil (con role) a partir de un auth.user de Supabase
+  const cargarPerfil = useCallback(async (authUser) => {
+    if (!authUser) {
+      setUser(null);
+      return null;
+    }
+    const { data: perfil, error } = await supabase
+      .from("profiles")
+      .select("id, nombre, email, telefono, role")
+      .eq("id", authUser.id)
+      .single();
+
+    if (error || !perfil) {
+      // Si no existe perfil (raro), lo construimos mínimo
+      const fallback = {
+        id: authUser.id,
+        name: authUser.user_metadata?.nombre || authUser.email?.split("@")[0] || "Usuario",
+        email: authUser.email,
+        role: "client",
+      };
+      setUser(fallback);
+      return fallback;
+    }
+
+    const normalizado = {
+      id: perfil.id,
+      name: perfil.nombre,
+      email: perfil.email,
+      telefono: perfil.telefono,
+      role: perfil.role,
+    };
+    setUser(normalizado);
+    return normalizado;
+  }, []);
+
+  // Al montar: recuperar sesión activa
+  useEffect(() => {
+    let activo = true;
+
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!activo) return;
+      await cargarPerfil(data.session?.user || null);
+      setCargando(false);
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (!activo) return;
+      await cargarPerfil(session?.user || null);
+    });
+
+    return () => {
+      activo = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [cargarPerfil]);
 
   const login = async (email, password) => {
     try {
-      const respuesta = await fetch(`${API_URL}/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email,
-          password,
-        }),
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
       });
-
-      const datos = await respuesta.json();
-
-      if (!respuesta.ok) {
-        return {
-          success: false,
-          message: datos.message || "Credenciales incorrectas",
-        };
+      if (error) {
+        return { success: false, message: traducirError(error.message) };
       }
-
-      setUser(datos.user);
-
-      localStorage.setItem(
-        "printflow_user",
-        JSON.stringify(datos.user)
-      );
-
-      localStorage.setItem(
-        "printflow_token",
-        datos.token
-      );
-
-      return {
-        success: true,
-        role: datos.user.role,
-      };
-    } catch (error) {
-      console.error("Error en login:", error);
-
-      return {
-        success: false,
-        message: "No se pudo conectar con el servidor",
-      };
+      const perfil = await cargarPerfil(data.user);
+      return { success: true, role: perfil?.role || "client" };
+    } catch (e) {
+      console.error("login:", e);
+      return { success: false, message: "No se pudo conectar con Supabase" };
     }
   };
 
   const registrar = async (name, email, password) => {
     try {
-      const respuesta = await fetch(`${API_URL}/registro`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { nombre: name, role: "client" },
         },
-        body: JSON.stringify({
-          name,
-          email,
-          password,
-        }),
       });
-
-      const datos = await respuesta.json();
-
-      if (!respuesta.ok) {
+      if (error) {
+        return { success: false, message: traducirError(error.message) };
+      }
+      // Si Supabase pide confirmación por email, data.session será null
+      if (!data.session) {
         return {
-          success: false,
-          message:
-            datos.message ||
-            "No se pudo registrar el usuario",
+          success: true,
+          message: "Revisa tu correo para confirmar la cuenta.",
+          requireConfirm: true,
         };
       }
-
-      return {
-        success: true,
-        message: datos.message,
-      };
-    } catch (error) {
-      console.error("Error en registro:", error);
-
-      return {
-        success: false,
-        message: "No se pudo conectar con el servidor",
-      };
+      return { success: true, message: "Cuenta creada" };
+    } catch (e) {
+      console.error("registro:", e);
+      return { success: false, message: "No se pudo conectar con Supabase" };
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
+    await supabase.auth.signOut();
     setUser(null);
-
-    localStorage.removeItem("printflow_user");
-    localStorage.removeItem("printflow_token");
   };
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        login,
-        registrar,
-        logout,
-      }}
-    >
+    <AuthContext.Provider value={{ user, cargando, login, registrar, logout }}>
       {children}
     </AuthContext.Provider>
   );
+}
+
+// Traduce errores comunes de Supabase al español
+function traducirError(msg) {
+  const m = (msg || "").toLowerCase();
+  if (m.includes("invalid login")) return "Correo o contraseña incorrectos.";
+  if (m.includes("user already registered")) return "Ese correo ya está registrado.";
+  if (m.includes("password")) return "La contraseña debe tener al menos 6 caracteres.";
+  if (m.includes("email")) return "Correo electrónico inválido.";
+  return msg || "Error de autenticación.";
 }
 
 export const useAuth = () => useContext(AuthContext);

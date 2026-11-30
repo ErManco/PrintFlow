@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { usePedidos } from "../context/PedidosContext"; // <-- Importamos el contexto
+import { usePedidos } from "../context/PedidosContext";
 import PedidoDetalleAdmin from "../components/PedidoDetalleAdmin";
 
 function Pedidos() {
-  const { pedidos, actualizarEstadoPedido } = usePedidos(); // <-- Usamos el contexto
+  const { pedidos, cargandoPedidos, actualizarEstadoPedido } = usePedidos();
   const [pedidoSeleccionado, setPedidoSeleccionado] = useState(null);
 
   const handleUpdateStatus = (idPedido, nuevoEstado) => {
@@ -14,33 +14,61 @@ function Pedidos() {
 
   return (
     <main>
-      {/* ... (El encabezado y la tabla se quedan igual) ... */}
-      
-      {/* En la tabla, el botón ahora llama a handleUpdateStatus si es necesario, 
-          o solo actualiza el modal. Aquí está el fragmento de la tabla: */}
-      <tbody>
-        {pedidos.map((pedido) => (
-          <tr key={pedido.id}>
-            {/* ... (las columnas de ID, fecha, cliente, total) ... */}
-            <td>
-              <span className={`status-badge status-${pedido.estado.toLowerCase().replace(" ", "-")}`}>
-                {pedido.estado}
-              </span>
-            </td>
-            <td>
-              <button className="btn-ver-detalle" onClick={() => setPedidoSeleccionado(pedido)}>
-                Ver seguimiento
-              </button>
-            </td>
-          </tr>
-        ))}
-      </tbody>
+      <div className="catalog-header">
+        <span className="badge-collection">ADMINISTRACIÓN</span>
+        <h1>Gestión de Pedidos</h1>
+        <p>Revisa y actualiza el estado de los pedidos de tus clientes.</p>
+      </div>
+
+      {cargandoPedidos ? (
+        <p>Cargando pedidos...</p>
+      ) : pedidos.length > 0 ? (
+        <div className="table-container">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Fecha</th>
+                <th>Cliente</th>
+                <th>Total</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pedidos.map((pedido) => (
+                <tr key={pedido.id}>
+                  <td><strong>PED-{pedido.id.toString().padStart(3, '0')}</strong></td>
+                  <td>{pedido.fecha}</td>
+                  <td>{pedido.cliente}</td>
+                  <td className="total-col">{pedido.total}</td>
+                  <td>
+                    <span className={`status-badge status-${pedido.estado.toLowerCase().replace(" ", "-")}`}>
+                      {pedido.estado}
+                    </span>
+                  </td>
+                  <td>
+                    <button className="btn-ver-detalle" onClick={() => setPedidoSeleccionado(pedido)}>
+                      Ver seguimiento
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="empty-state">
+          <h3 className="empty-title">No hay pedidos registrados</h3>
+          <p className="empty-text">Los pedidos que hagan tus clientes aparecerán aquí.</p>
+        </div>
+      )}
 
       {pedidoSeleccionado && (
         <PedidoDetalleAdmin 
           pedido={pedidoSeleccionado} 
           onClose={() => setPedidoSeleccionado(null)}
-          onUpdateStatus={handleUpdateStatus} // <-- Pasamos la función
+          onUpdateStatus={handleUpdateStatus}
         />
       )}
     </main>

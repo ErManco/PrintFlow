@@ -4,71 +4,52 @@ import {
   useEffect,
   useState,
 } from "react";
+import { supabase } from "../lib/supabase";
 
-const CategoriasContext =
-  createContext();
+const CategoriasContext = createContext();
 
-const API_URL =
-  "http://localhost:3000/api/categorias";
-
-export function CategoriasProvider({
-  children,
-}) {
-  const [
-    categorias,
-    setCategorias,
-  ] = useState([]);
-
-  const [
-    cargandoCategorias,
-    setCargandoCategorias,
-  ] = useState(true);
+export function CategoriasProvider({ children }) {
+  const [categorias, setCategorias] = useState([]);
+  const [cargandoCategorias, setCargandoCategorias] = useState(true);
 
   useEffect(() => {
-    const cargarCategorias =
-      async () => {
-        try {
-          const respuesta =
-            await fetch(API_URL);
+    let activo = true;
 
-          if (!respuesta.ok) {
-            throw new Error(
-              "No se pudieron obtener las categorías"
-            );
-          }
+    const cargar = async () => {
+      const { data, error } = await supabase
+        .from("categorias")
+        .select("id, nombre, slug")
+        .order("nombre", { ascending: true });
 
-          const datos =
-            await respuesta.json();
+      if (!activo) return;
 
-          setCategorias(datos);
-        } catch (error) {
-          console.error(
-            "Error al cargar categorías:",
-            error
-          );
+      if (error) {
+        console.error("Error al cargar categorías:", error);
+        setCategorias([]);
+      } else {
+        // Normalizamos para que Catalogo.jsx use .id_categoria o .id sin romperse
+        setCategorias(
+          (data || []).map((c) => ({
+            ...c,
+            id_categoria: c.id,
+          }))
+        );
+      }
+      setCargandoCategorias(false);
+    };
 
-          setCategorias([]);
-        } finally {
-          setCargandoCategorias(
-            false
-          );
-        }
-      };
+    cargar();
 
-    cargarCategorias();
+    return () => {
+      activo = false;
+    };
   }, []);
 
   return (
-    <CategoriasContext.Provider
-      value={{
-        categorias,
-        cargandoCategorias,
-      }}
-    >
+    <CategoriasContext.Provider value={{ categorias, cargandoCategorias }}>
       {children}
     </CategoriasContext.Provider>
   );
 }
 
-export const useCategorias = () =>
-  useContext(CategoriasContext);
+export const useCategorias = () => useContext(CategoriasContext);

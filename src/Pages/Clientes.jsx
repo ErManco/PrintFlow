@@ -1,31 +1,57 @@
-import { useState } from "react";
-import { clientes as clientesData } from "../data/clientes";
+import { useState, useEffect } from "react";
+import { supabase } from "../lib/supabase";
 import ClienteDetalle from "../components/ClienteDetalle";
 
 function Clientes() {
+  const [clientes, setClientes] = useState([]);
+  const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState("");
   const [clienteSeleccionado, setClienteSeleccionado] = useState(null);
 
-  // Lógica del buscador (CA2 y CA4)
-  const clientesFiltrados = clientesData.filter((cliente) => {
+  useEffect(() => {
+    const cargarClientes = async () => {
+      // Buscamos solo usuarios con rol "client" y traemos sus pedidos
+      const { data, error } = await supabase
+        .from("profiles")
+        .select(`
+          id, nombre, email, telefono,
+          pedidos (id, numero, fecha, total, estado)
+        `)
+        .eq("role", "client");
+
+      if (!error && data) {
+        // Formateamos un poco los datos para que coincidan con lo que espera la vista
+        const formateados = data.map(c => ({
+          ...c,
+          id: c.id, // Usamos el UUID
+          nombre: c.nombre,
+          correo: c.email,
+          pedidos: c.pedidos || []
+        }));
+        setClientes(formateados);
+      }
+      setCargando(false);
+    };
+    cargarClientes();
+  }, []);
+
+  const clientesFiltrados = clientes.filter((cliente) => {
     const term = busqueda.toLowerCase();
     return (
       cliente.nombre.toLowerCase().includes(term) ||
-      cliente.telefono.includes(term) ||
+      (cliente.telefono && cliente.telefono.includes(term)) ||
       cliente.correo.toLowerCase().includes(term)
     );
   });
 
   return (
     <main>
-      {/* Encabezado */}
       <div className="catalog-header">
         <span className="badge-collection">ADMINISTRACIÓN</span>
         <h1>Directorio de clientes</h1>
         <p>Consulta la información de contacto y el historial de compras de tus clientes.</p>
       </div>
 
-      {/* Buscador */}
       <div className="toolbar search-toolbar">
         <div className="search-input-wrapper">
           <span className="search-icon">🔍</span>
@@ -42,8 +68,9 @@ function Clientes() {
         </div>
       </div>
 
-      {/* Listado de clientes */}
-      {clientesFiltrados.length > 0 ? (
+      {cargando ? (
+        <p>Cargando clientes...</p>
+      ) : clientesFiltrados.length > 0 ? (
         <div className="clientes-grid">
           {clientesFiltrados.map((cliente) => (
             <div 
@@ -56,7 +83,7 @@ function Clientes() {
               </div>
               <div className="cliente-info">
                 <h3>{cliente.nombre}</h3>
-                <p>📞 {cliente.telefono}</p>
+                <p>📞 {cliente.telefono || "Sin teléfono"}</p>
                 <p>✉️ {cliente.correo}</p>
               </div>
               <div className="cliente-pedidos-count">
@@ -66,7 +93,6 @@ function Clientes() {
           ))}
         </div>
       ) : (
-        // CA4 - Mensaje cuando no hay coincidencias
         <div className="empty-state">
           <div className="empty-icon-container">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
@@ -74,11 +100,12 @@ function Clientes() {
             </svg>
           </div>
           <h3 className="empty-title">No se encontraron clientes</h3>
-          <p className="empty-text">No hay clientes que coincidan con "{busqueda}". Intenta con otro término.</p>
+          <p className="empty-text">
+            {busqueda ? `No hay clientes que coincidan con "${busqueda}".` : "Aún no hay clientes registrados en la plataforma."}
+          </p>
         </div>
       )}
 
-      {/* Modal de detalle (CA3) */}
       {clienteSeleccionado && (
         <ClienteDetalle 
           cliente={clienteSeleccionado} 

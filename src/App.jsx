@@ -19,6 +19,7 @@ import Pedidos from "./Pages/Pedidos";
 import MisPedidos from "./Pages/MisPedidos";
 import Login from "./Pages/Login";
 import Registro from "./Pages/Registro";
+import Pago from "./Pages/Pago";
 import Carrito from "./Pages/Carrito";
 import Contacto from "./Pages/Contacto";
 import AdminProductos from "./Pages/AdminProductos";
@@ -111,6 +112,8 @@ function App() {
             </RutaUsuario>
           }
         />
+
+        <Route path="/pago" element={<RutaUsuario><Pago /></RutaUsuario>} />
 
         <Route
           path="/mis-pedidos"

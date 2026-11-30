@@ -8,15 +8,13 @@ function Personalizar() {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  // Estados del diseño
   const [colorPlayera, setColorPlayera] = useState("#ffffff");
   const [imagenDiseno, setImagenDiseno] = useState(null);
   const [textoDiseno, setTextoDiseno] = useState("");
   const [colorTexto, setColorTexto] = useState("#1f2937");
   const [tamanoTexto, setTamanoTexto] = useState("24");
-  const [posicion, setPosicion] = useState({ x: 50, y: 40 }); // Centro
+  const [posicion, setPosicion] = useState({ x: 50, y: 40 });
   
-  // Referencia para arrastrar
   const contenedorRef = useRef(null);
 
   const handleImageUpload = (e) => {
@@ -28,16 +26,13 @@ function Personalizar() {
     }
   };
 
-  // Función para arrastrar el diseño dentro de la playera
   const handleDrag = (e) => {
     if (!contenedorRef.current) return;
     const rect = contenedorRef.current.getBoundingClientRect();
     
-    // Calculamos la posición en porcentaje (0% a 100%)
     let x = ((e.clientX - rect.left) / rect.width) * 100;
     let y = ((e.clientY - rect.top) / rect.height) * 100;
 
-    // Limitamos para que no se salga del área de la playera
     x = Math.max(10, Math.min(90, x));
     y = Math.max(10, Math.min(90, y));
 
@@ -50,13 +45,13 @@ function Personalizar() {
       return navigate("/login");
     }
 
-    // Creamos un "producto" ficticio con el diseño personalizado
+    // Creamos el producto. Usamos un ID numérico negativo para que no choque con los IDs reales de la BD.
     const productoPersonalizado = {
-      id: `custom-${Date.now()}`,
+      id: -1, // ID seguro para el carrito
       titulo: "Playera Personalizada",
       descripcion: textoDiseno ? `Diseño con texto: "${textoDiseno}"` : "Diseño personalizado",
-      precio: "349", // Precio base de personalización
-      imagen: imagenDiseno || "custom", // Guardamos la imagen del diseño
+      precio: "349",
+      imagen: imagenDiseno || null,
       esPersonalizado: true,
       configuracion: {
         colorPlayera,
@@ -81,7 +76,6 @@ function Personalizar() {
       </div>
 
       <div className="editor-layout">
-        {/* --- PANEL IZQUIERDO: CONTROLES --- */}
         <div className="editor-controls">
           <h3>1. Color de la playera</h3>
           <div className="color-picker-group">
@@ -131,7 +125,6 @@ function Personalizar() {
           </div>
         </div>
 
-        {/* --- PANEL DERECHO: LIENZO (MOCKUP) --- */}
         <div className="editor-canvas-container">
           <p className="helper-text" style={{ textAlign: "center", marginBottom: "1rem" }}>
             Haz clic y arrastra sobre la playera para mover tu diseño
@@ -144,28 +137,14 @@ function Personalizar() {
             onMouseMove={(e) => e.buttons === 1 && handleDrag(e)}
             onClick={(e) => handleDrag(e)}
           >
-            {/* Cuello de la playera (simulado con CSS) */}
             <div className="shirt-neck"></div>
-            
-            {/* Área de diseño que se puede mover */}
             <div 
               className="design-area"
-              style={{
-                left: `${posicion.x}%`,
-                top: `${posicion.y}%`,
-              }}
+              style={{ left: `${posicion.x}%`, top: `${posicion.y}%` }}
             >
-              {imagenDiseno && (
-                <img src={imagenDiseno} alt="Diseño" className="design-image" />
-              )}
+              {imagenDiseno && <img src={imagenDiseno} alt="Diseño" className="design-image" />}
               {textoDiseno && (
-                <p 
-                  className="design-text"
-                  style={{ 
-                    color: colorTexto, 
-                    fontSize: `${tamanoTexto}px` 
-                  }}
-                >
+                <p className="design-text" style={{ color: colorTexto, fontSize: `${tamanoTexto}px` }}>
                   {textoDiseno}
                 </p>
               )}

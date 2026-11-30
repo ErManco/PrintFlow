@@ -1,36 +1,9 @@
 import { useNavigate } from "react-router-dom";
 import { useCarrito } from "../context/CarritoContext";
-import { useAuth } from "../context/AuthContext";
-import { pedidos as pedidosDB } from "../data/pedidos"; // Simulamos la BD de pedidos
 
 function Carrito() {
-  const { carrito, eliminarDelCarrito, total, vaciarCarrito } = useCarrito();
-  const { user } = useAuth();
+  const { carrito, eliminarDelCarrito, total } = useCarrito();
   const navigate = useNavigate();
-
-  const handlePagar = () => {
-    if (!user) {
-      alert("Debes iniciar sesión para comprar.");
-      return navigate("/login");
-    }
-
-    // Simulamos que se genera el pedido en la Base de Datos
-    const nuevoPedido = {
-      id: `PED-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`,
-      fecha: new Date().toISOString().split('T')[0],
-      cliente: user.name,
-      total: `$${total}.00`,
-      estado: "Pendiente",
-    };
-
-    // Lo agregamos a nuestra "base de datos" local de pedidos
-    pedidosDB.push(nuevoPedido); 
-    
-    // Vaciamos el carrito y mandamos al usuario a sus pedidos
-    vaciarCarrito();
-    alert("¡Pago exitoso! Tu pedido ha sido registrado.");
-    navigate("/mis-pedidos");
-  };
 
   if (carrito.length === 0) {
     return (
@@ -88,8 +61,8 @@ function Carrito() {
       </div>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#f9fafb", padding: "1.5rem", borderRadius: "12px" }}>
-        <h2 style={{ fontSize: "1.5rem" }}>Total: <span style={{ color: "#4f46e5" }}>${total}.00 MXN</span></h2>
-        <button className="btn-primary btn-large" onClick={handlePagar}>Proceder al Pago</button>
+        <h2 style={{ fontSize: "1.5rem" }}>Total: <span style={{ color: "#4f46e5" }}>${total.toFixed(2)} MXN</span></h2>
+        <button className="btn-primary btn-large" onClick={() => navigate("/pago")}>Proceder al Pago</button>
       </div>
     </main>
   );

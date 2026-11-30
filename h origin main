@@ -1,0 +1,12 @@
+backend/.env.example
+backend/database/pagos_prueba.sql
+backend/pagos/proveedores.js
+backend/pagos/router.js
+backend/server.js
+package-lock.json
+package.json
+src/App.jsx
+src/Pages/Carrito.jsx
+src/Pages/Pago.css
+src/Pages/Pago.jsx
+src/Pages/Tarjeta.jsx
